@@ -1,0 +1,62 @@
+# CI pipeline: build nginx + tester containers, run HTTP/HTTPS tests,
+# and preserve result artifacts regardless of pass/fail.
+name: CI
+
+# Runs on every push to main.
+on:
+  push:
+    branches: [main]
+
+jobs:
+  # Single job: builds Docker images, runs tests via docker compose,
+  # uploads pass/fail artifacts, and exits non-zero on failure.
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      # Clone repo into runner workspace for build context.
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Build nginx and tester images from docker-compose.yml.
+      - name: Build images
+        run: docker compose build
+
+      # Run nginx + tester; tester exits when tests finish (--abort-on-container-exit).
+      # continue-on-error: true ensures artifact upload and final fail step still run
+      # even when tests fail, so we can capture and report the failure.
+      # Outputs "succeeded" or "fail" to GITHUB_OUTPUT for downstream steps.
+      - name: Run tests
+        id: run_tests
+        run: |
+          docker compose up --abort-on-container-exit nginx tester
+          exit_code=$?
+          if [ $exit_code -eq 0 ]; then
+            touch succeeded
+            echo "result=succeeded" >> $GITHUB_OUTPUT
+          else
+            touch fail
+            echo "result=fail" >> $GITHUB_OUTPUT
+          fi
+          exit $exit_code
+        continue-on-error: true
+
+      # Store a "succeeded" marker file as an artifact when all tests pass.
+      - name: Upload succeeded artifact
+        if: steps.run_tests.outputs.result == 'succeeded'
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-result
+          path: succeeded
+
+      # Store a "fail" marker file as an artifact when tests fail.
+      - name: Upload fail artifact
+        if: steps.run_tests.outputs.result == 'fail'
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-result
+          path: fail
+
+      # Mark the CI job as failed so GitHub shows a red X despite continue-on-error.
+      - name: Fail job if tests failed
+        if: steps.run_tests.outputs.result == 'fail'
+        run: exit 1

@@ -1,0 +1,21 @@
+# DevOps Intern Assignment - Docker Compose
+#
+# Design decision: depends_on ensures Nginx starts before tester; shared default
+#   network provides DNS so tester resolves "nginx" by service name.
+#
+# Port mapping: All four Nginx ports exposed for local debugging (http://localhost:8080, etc.).
+#
+# Assumption: Default Compose network and project name; no custom network or env overrides.
+services:
+  nginx:
+    build: ./nginx
+    ports:
+      - "8080:8080"
+      - "8081:8081"
+      - "8443:8443"
+      - "8444:8444"
+
+  tester:
+    build: ./tests
+    depends_on:
+      - nginx
