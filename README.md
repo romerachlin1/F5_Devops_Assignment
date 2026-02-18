@@ -1,4 +1,4 @@
-# DevOps Intern Assignment
+# DevOps Intern Assignment Rome Rachlin
 
 A containerized setup with Nginx (custom HTML + error responses, HTTPS, rate limiting) and a Python test suite. Orchestrated with Docker Compose and automated via GitHub Actions.
 
